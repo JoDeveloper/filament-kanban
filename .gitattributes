@@ -8,4 +8,5 @@
 /package-lock.json export-ignore
 /phpunit.xml.dist export-ignore
 /pint.json export-ignore
+/scripts/verify-filament-installs.sh export-ignore
 /tests export-ignore
