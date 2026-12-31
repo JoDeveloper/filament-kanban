@@ -261,7 +261,9 @@ npm run build
 
 Run `./scripts/verify-filament-installs.sh` with PHP 8.4 and Composer 2.9 or newer. It installs Kanban 1.1.0 in two temporary projects, one with Laravel 12 and Filament 4 and one with Laravel 13 and Filament 5. Each starts without a lock file. The script checks Composer advisories, platform requirements and board autoloading, then removes the temporary projects.
 
-The default run uses stable releases. To test the [OpenSpout 4.x fix](https://github.com/openspout/openspout/pull/549) at its merge commit, run `./scripts/verify-filament-installs.sh --candidate`. This option only affects the temporary projects. CI checks the current Kanban checkout with stable dependencies.
+The default run uses stable releases. To test the [OpenSpout 4.x fix](https://github.com/openspout/openspout/pull/549) at its merge commit, run `./scripts/verify-filament-installs.sh --candidate`. This option only affects the temporary projects.
+
+CI checks stable installs separately from the PHP tests. While OpenSpout 4.33.2 is the newest stable 4.x release, the PHP tests use the fixed merge commit. A failed stable install still fails the workflow. Both jobs keep Composer advisory checks enabled.
 
 ## Credits
 

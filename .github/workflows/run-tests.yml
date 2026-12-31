@@ -8,9 +8,9 @@ on:
     branches: [main]
 
 jobs:
-  test:
+  install:
     runs-on: ubuntu-latest
-    strategy:
+    strategy: &php-matrix
       fail-fast: false
       matrix:
         include:
@@ -27,23 +27,19 @@ jobs:
             livewire: '^4.0'
             pest: '^5.0'
 
-    name: PHP ${{ matrix.php }} - Laravel ${{ matrix.laravel }} - Filament ${{ matrix.filament }}
+    name: Stable install - Laravel ${{ matrix.laravel }} - Filament ${{ matrix.filament }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
 
-      - name: Setup PHP
+      - &setup-php
+        name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
           extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick, fileinfo
           coverage: none
-
-      - name: Setup problem matchers
-        run: |
-          echo "::add-matcher::${{ runner.tool_cache }}/php.json"
-          echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
 
       - name: Verify a fresh application install
         run: |
@@ -61,6 +57,38 @@ jobs:
           composer check-platform-reqs --no-dev
           php -r 'require "vendor/autoload.php"; exit(class_exists(\Jodeveloper\FilamentKanban\Pages\KanbanBoard::class) ? 0 : 1);'
 
+  test:
+    runs-on: ubuntu-latest
+    strategy: *php-matrix
+    name: PHP ${{ matrix.php }} - Laravel ${{ matrix.laravel }} - Filament ${{ matrix.filament }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - *setup-php
+
+      - name: Setup problem matchers
+        run: |
+          echo "::add-matcher::${{ runner.tool_cache }}/php.json"
+          echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
+
+      - name: Check for a patched OpenSpout 4.x release
+        id: openspout
+        shell: bash
+        run: |
+          latest=$(composer show openspout/openspout --all --format=json |
+            jq -er '.versions[] | select(test("^v?4[.][0-9]+[.][0-9]+$")) | ltrimstr("v")' |
+            sort -V | tail -1)
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+
+      # Only the test environment uses this merge commit. The install jobs above always use stable dependencies.
+      - name: Test with the merged OpenSpout fix while 4.33.2 is the latest 4.x release
+        if: steps.openspout.outputs.latest == '4.33.2'
+        run: |
+          composer require --dev 'openspout/openspout:4.x-dev#8c00c83f67ea785308aedd449fc1bd9a1f466491' --no-interaction --no-update
+          echo 'PHP tests use [OpenSpout PR 549](https://github.com/openspout/openspout/pull/549). See the stable install jobs for release readiness.' >> "$GITHUB_STEP_SUMMARY"
+
       - name: Install dependencies
         run: |
           composer require "filament/filament:${{ matrix.filament }}" "livewire/livewire:${{ matrix.livewire }}" --no-interaction --no-update
@@ -69,7 +97,9 @@ jobs:
           composer audit --locked --no-interaction
 
       - name: List installed dependencies
-        run: composer show -D
+        run: |
+          composer show -D
+          composer show openspout/openspout
 
       - name: Execute tests
         run: vendor/bin/pest --no-coverage --ci
