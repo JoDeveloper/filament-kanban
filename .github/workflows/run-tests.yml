@@ -45,10 +45,17 @@ jobs:
           echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
 
       - name: Install dependencies
+        shell: bash
         run: |
           composer require "filament/filament:${{ matrix.filament }}" "livewire/livewire:${{ matrix.livewire }}" --no-interaction --no-update
           composer require --dev "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" "pestphp/pest:${{ matrix.pest }}" "pestphp/pest-plugin-arch:${{ matrix.pest }}" "pestphp/pest-plugin-laravel:${{ matrix.pest }}" "pestphp/pest-plugin-livewire:${{ matrix.pest }}" --no-interaction --no-update
-          composer update --prefer-dist --no-interaction
+          if ! composer update --prefer-dist --no-interaction 2>&1 | tee "$RUNNER_TEMP/composer.log"; then
+            # Remove when openspout/openspout#549 ships. This suite never reads XLSX.
+            grep -Eq 'filament/actions.*require openspout/openspout .*PKSA-ksz1-8djv-qfc9' "$RUNNER_TEMP/composer.log" || exit 1
+            echo "::warning::Testing the board with an outstanding OpenSpout XLSX advisory (PKSA-ksz1-8djv-qfc9)."
+            composer config --json policy.advisories.ignore-id '{"PKSA-ksz1-8djv-qfc9":{"on-audit":false,"reason":"Isolated board tests do not read XLSX files."}}'
+            composer update --prefer-dist --no-interaction
+          fi
 
       - name: List installed dependencies
         run: composer show -D
