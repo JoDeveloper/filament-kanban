@@ -3,6 +3,7 @@
 namespace Jodeveloper\FilamentKanban\Concerns;
 
 use Livewire\Attributes\On;
+use Spatie\EloquentSortable\Sortable;
 
 trait HasStatusChange
 {
@@ -20,7 +21,7 @@ trait HasStatusChange
         $sortable = method_exists(static::$model, 'setNewOrder');
 
         if ($sortable) {
-            $this->ensureOrderIsInScope($toOrderedIds);
+            [$ids, $start] = $this->resolveOrder($record->getKey(), $toOrderedIds);
         }
 
         $record->update([
@@ -28,7 +29,7 @@ trait HasStatusChange
         ]);
 
         if ($sortable) {
-            static::$model::setNewOrder($toOrderedIds);
+            $this->persistOrder($ids, $start);
         }
     }
 
@@ -41,30 +42,58 @@ trait HasStatusChange
     public function onSortChanged(int | string $recordId, string $status, array $orderedIds): void
     {
         if (method_exists(static::$model, 'setNewOrder')) {
-            $this->ensureOrderIsInScope($orderedIds);
-            static::$model::setNewOrder($orderedIds);
+            [$ids, $start] = $this->resolveOrder($recordId, $orderedIds);
+            $this->persistOrder($ids, $start);
         }
     }
 
-    // Sortable writes by primary key, independently of the board's query.
-    private function ensureOrderIsInScope(array $ids): void
+    /** @return array{array, int} Ordered IDs and their one-based starting position. */
+    private function resolveOrder(int | string $recordId, array $ids): array
     {
         if ($ids === []) {
-            return;
+            return [[], 1];
         }
 
+        $ids = array_values($ids);
+        $seen = [];
         foreach ($ids as $id) {
-            abort_unless(is_int($id) || is_string($id), 422);
+            abort_unless((is_int($id) || is_string($id)) && ! isset($seen[$id]), 422);
+            $seen[$id] = true;
+        }
+        abort_unless(isset($seen[$recordId]), 422);
+
+        // Sortable writes by primary key, so check the entire list against the
+        // board query before trimming the unchanged prefix and suffix.
+        $query = $this->getEloquentQuery()->whereKey($ids);
+        $model = $query->getModel();
+        $key = $model->getQualifiedKeyName();
+        $sortable = $model instanceof Sortable && method_exists($model, 'determineOrderColumnName');
+        $column = $sortable ? $model->qualifyColumn($model->determineOrderColumnName()) : $key;
+        $orders = $query->toBase()->select(array_unique([$key, $column]))->pluck($column, $key)->all();
+        abort_unless(count($orders) === count($ids) && ! array_diff_key($seen, $orders), 422);
+
+        if (! $sortable) {
+            return [$ids, 1];
         }
 
-        $query = $this->getEloquentQuery();
-        $keys = $query->whereKey($ids)->pluck($query->getModel()->getQualifiedKeyName());
+        $first = 0;
+        $end = count($ids);
+        while ($first < $end && (int) $orders[$ids[$first]] === $first + 1) {
+            $first++;
+        }
+        while ($end > $first && (int) $orders[$ids[$end - 1]] === $end) {
+            $end--;
+        }
 
-        $expected = array_map('strval', $keys->all());
-        $submitted = array_map('strval', $ids);
-        sort($expected, SORT_STRING);
-        sort($submitted, SORT_STRING);
+        return [array_slice($ids, $first, $end - $first), $first + 1];
+    }
 
-        abort_unless($expected === $submitted, 422);
+    private function persistOrder(array $ids, int $start): void
+    {
+        if ($start === 1 || $ids === []) {
+            static::$model::setNewOrder($ids);
+        } else {
+            static::$model::setNewOrder($ids, $start);
+        }
     }
 }

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Jodeveloper\FilamentKanban\Concerns\HasEditRecordModal;
 use Jodeveloper\FilamentKanban\Concerns\HasStatusChange;
+use ReflectionMethod;
 use UnitEnum;
 
 /**
@@ -66,15 +67,31 @@ class KanbanBoard extends Page implements HasSchemas
     protected function getViewData(): array
     {
         $records = $this->records();
-        $statuses = $this->statuses()
-            ->map(function ($status) use ($records) {
-                $status['records'] = $this->filterRecordsByStatus($records, $status);
+        $statuses = $this->statuses();
 
-                return $status;
-            });
+        // A custom filter may place a card in multiple columns or use additional fields.
+        $customFilter = (new ReflectionMethod($this, 'filterRecordsByStatus'))->getDeclaringClass()->getName() !== self::class;
+        $groups = [];
+        if (! $customFilter && $statuses->isNotEmpty()) {
+            foreach ($records as $key => $record) {
+                $value = $record->getAttribute(static::$recordStatusAttribute);
+                $id = match (true) {
+                    $value instanceof BackedEnum => $value->value,
+                    $value instanceof UnitEnum => $value->name,
+                    default => $value,
+                };
+                $groups[(string) $id][$key] = $record;
+            }
+        }
 
         return [
-            'statuses' => $statuses,
+            'statuses' => $statuses->map(function ($status) use ($records, $groups, $customFilter) {
+                $status['records'] = $customFilter
+                    ? $this->filterRecordsByStatus($records, $status)
+                    : ($groups[$status['id']] ?? []);
+
+                return $status;
+            }),
         ];
     }
 

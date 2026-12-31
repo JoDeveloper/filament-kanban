@@ -45,6 +45,13 @@
             </div>
         @endif
 
+        @php
+            // Render the two shared SVGs once per board, even with hundreds of cards.
+            $moveIcon = new \Illuminate\Support\HtmlString(\Filament\Support\generate_icon_html('heroicon-m-ellipsis-horizontal')->toHtml());
+            $dateIcon = new \Illuminate\Support\HtmlString(\Filament\Support\generate_icon_html('heroicon-o-calendar-days')->toHtml());
+            $renderTime = now();
+        @endphp
+
         <div class="fk-columns" data-kanban-columns>
             @forelse ($statuses as $status)
                 @include(static::$statusView)

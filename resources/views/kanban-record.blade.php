@@ -1,4 +1,5 @@
 @php
+    $recordKey = $record->getKey();
     $title = $record->{static::$recordTitleAttribute};
     $meta = $this->getRecordMetadata($record);
     $assignee = $meta['assignee'] ?? null;
@@ -9,12 +10,12 @@
 @endphp
 
 <article
-    id="{{ $record->getKey() }}"
-    wire:key="kanban-card-{{ $record->getKey() }}"
+    id="{{ $recordKey }}"
+    wire:key="kanban-card-{{ $recordKey }}"
     @class([
         'record fk-card',
         'fk-movable' => $canMove,
-        'fk-recent' => $updatedAt && now()->diffInSeconds($updatedAt, true) < 3,
+        'fk-recent' => $updatedAt && ($renderTime ?? now())->diffInSeconds($updatedAt, true) < 3,
     ])
 >
     @if (filled($meta['label'] ?? null) || filled($meta['identifier'] ?? null))
@@ -35,7 +36,7 @@
             class="fk-title"
             type="button"
             data-kanban-title
-            wire:click="openKanbanRecord(@js((string) $record->getKey()))"
+            wire:click="openKanbanRecord(@js((string) $recordKey))"
         >{{ $title }}</button>
     @endif
 
@@ -49,7 +50,7 @@
             @endif
             @if (filled($meta['date'] ?? null))
                 <span class="fk-date">
-                    <x-filament::icon icon="heroicon-o-calendar-days" aria-hidden="true" />
+                    {{ $dateIcon ?? \Filament\Support\generate_icon_html('heroicon-o-calendar-days') }}
                     <bdi>{{ $meta['date'] }}</bdi>
                 </span>
             @endif
@@ -65,7 +66,7 @@
             aria-label="{{ __('filament-kanban::board.move', ['title' => $title]) }}"
             title="{{ __('filament-kanban::board.move_card') }}"
         >
-            <x-filament::icon icon="heroicon-m-ellipsis-horizontal" aria-hidden="true" />
+            {{ $moveIcon ?? \Filament\Support\generate_icon_html('heroicon-m-ellipsis-horizontal') }}
         </button>
     @endif
 </article>

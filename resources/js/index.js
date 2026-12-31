@@ -1,8 +1,17 @@
 import { cardIds, dropEvent, moveEvent } from './moves.js'
+import {
+    createSearchIndex,
+    filterCardList,
+    focusMovedCard,
+    processSearchMutations,
+    revealColumn,
+    updateVisibleCount,
+} from './search.js'
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('filamentKanban', () => {
         const sortables = new Map()
+        const searchIndex = createSearchIndex()
         let columns, observer, moveTarget
 
         return {
@@ -15,10 +24,13 @@ document.addEventListener('alpine:init', () => {
                 columns = this.$root.querySelector('[data-kanban-columns]')
                 this.$watch('query', () => this.refresh(true))
                 // Reapply search and bind new columns after a Livewire morph.
-                observer = new MutationObserver(() => this.refresh())
+                observer = new MutationObserver(records => {
+                    if (processSearchMutations(records, searchIndex)) this.refresh()
+                })
                 observer.observe(columns, {
                     childList: true, subtree: true, characterData: true,
-                    attributeFilter: ['data-kanban-filtered'],
+                    attributes: true,
+                    attributeFilter: ['hidden', 'id', 'data-status-id', 'data-kanban-filtered'],
                 })
                 this.$nextTick(() => this.refresh())
             },
@@ -34,7 +46,7 @@ document.addEventListener('alpine:init', () => {
             },
 
             refresh(revealMatch = false) {
-                const term = this.query.trim().toLocaleLowerCase()
+                const term = this.query.trim()
                 const lists = this.lists()
                 let firstMatch
                 for (const [list, sortable] of sortables) {
@@ -46,18 +58,11 @@ document.addEventListener('alpine:init', () => {
 
                 for (const list of lists) {
                     if (this.sorting && !sortables.has(list)) this.bindSorting(list)
-                    let visible = 0
-                    for (const card of list.children) {
-                        if (!card.id || card.hidden) continue
-
-                        const match = !term || card.textContent.replace(/\s+/g, ' ').toLocaleLowerCase().includes(term)
-                        card.toggleAttribute('data-kanban-filtered', !match)
-                        if (match) visible++
-                    }
+                    const visible = filterCardList(list, term, searchIndex)
                     const column = list.closest('[data-kanban-column]') ?? list
                     if (visible && !firstMatch) firstMatch = column
                     const count = column.querySelector('[data-kanban-count]')
-                    if (count && count.textContent !== String(visible)) count.textContent = visible
+                    updateVisibleCount(count, visible)
                 }
 
                 // After Livewire has rendered the destination, keep the moved card
@@ -67,22 +72,12 @@ document.addEventListener('alpine:init', () => {
                     moveTarget = null
                     const list = lists.find(list => list.dataset.statusId === target.status)
                     const card = list && Array.from(list.children).find(card => card.id === target.id)
-                    if (card) {
-                        this.$nextTick(() => {
-                            card.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-                            card.querySelector('[data-kanban-move]')?.focus({ preventScroll: true })
-                        })
-                    }
+                    focusMovedCard(card, callback => this.$nextTick(callback))
                 }
 
                 // Reveal a hit on narrow boards without moving the page or stealing focus.
-                if (revealMatch && term && firstMatch && columns.scrollWidth > columns.clientWidth) {
-                    const bounds = columns.getBoundingClientRect()
-                    const hit = firstMatch.getBoundingClientRect()
-                    if (hit.left < bounds.left || hit.right > bounds.right) {
-                        const start = getComputedStyle(columns).direction === 'rtl' ? 'right' : 'left'
-                        columns.scrollBy({ left: hit[start] - bounds[start] })
-                    }
+                if (revealMatch && term) {
+                    revealColumn(columns, firstMatch, getComputedStyle(columns).direction)
                 }
             },
 
