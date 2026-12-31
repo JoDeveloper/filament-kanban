@@ -1,21 +1,22 @@
 <form id="kanban--edit-record-form" wire:submit.prevent="editModalFormSubmitted">
-    <x-filament::modal id="kanban--edit-record-modal" :slideOver="$this->getEditModalSlideOver()" :width="$this->getEditModalWidth()">
-        <x-slot name="header">
-            <x-filament::modal.heading>
-                {{ $this->getEditModalTitle() }}
-            </x-filament::modal.heading>
-        </x-slot>
-
+    <x-filament::modal
+        id="kanban--edit-record-modal"
+        :heading="$this->getEditModalTitle()"
+        :slide-over="$this->getEditModalSlideOver()"
+        :width="$this->getEditModalWidth()"
+    >
         {{ $this->form }}
 
         <x-slot name="footer">
-            <x-filament::button type="submit">
-                {{$this->getEditModalSaveButtonLabel()}}
-            </x-filament::button>
+            <div class="fi-modal-footer-actions">
+                <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="editModalFormSubmitted">
+                    {{ $this->getEditModalSaveButtonLabel() }}
+                </x-filament::button>
 
-            <x-filament::button color="gray" x-on:click="isOpen = false">
-                {{$this->getEditModalCancelButtonLabel()}}
-            </x-filament::button>
+                <x-filament::button type="button" color="gray" x-on:click="close()">
+                    {{ $this->getEditModalCancelButtonLabel() }}
+                </x-filament::button>
+            </div>
         </x-slot>
     </x-filament::modal>
 </form>

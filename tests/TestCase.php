@@ -14,6 +14,7 @@ use Filament\Tables\TablesServiceProvider;
 use Filament\Widgets\WidgetsServiceProvider;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\ViewErrorBag;
 use Jodeveloper\FilamentKanban\FilamentKanbanServiceProvider;
 use Jodeveloper\FilamentKanban\Tests\Models\User;
 use Jodeveloper\FilamentKanban\Tests\Providers\TestPanelProvider;
@@ -34,7 +35,7 @@ class TestCase extends Orchestra
         $this->setUpDatabase($this->app);
 
         // Fix for Livewire 3 + Laravel 11 compatibility issue
-        view()->share('errors', new \Illuminate\Support\ViewErrorBag);
+        view()->share('errors', new ViewErrorBag);
     }
 
     protected function getPackageProviders($app)

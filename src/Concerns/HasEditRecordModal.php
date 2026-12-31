@@ -3,11 +3,13 @@
 namespace Jodeveloper\FilamentKanban\Concerns;
 
 use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Form;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 
 trait HasEditRecordModal
 {
+    private ?Model $clickedRecord = null;
+
     public bool $disableEditModal = false;
 
     public ?array $editModalFormState = [];
@@ -29,8 +31,23 @@ trait HasEditRecordModal
         $this->form->fill();
     }
 
+    public function openKanbanRecord(int | string $recordId): void
+    {
+        if ($this->disableEditModal) {
+            return;
+        }
+
+        // Populate the existing click hook on the server without embedding full models in the board HTML.
+        $this->clickedRecord = $this->getEloquentQuery()->findOrFail($recordId);
+        $this->recordClicked($recordId, $this->clickedRecord->toArray());
+    }
+
     public function recordClicked(int | string $recordId, array $data): void
     {
+        if ($this->disableEditModal) {
+            return;
+        }
+
         $this->editModalRecordId = $recordId;
 
         /**
@@ -46,6 +63,10 @@ trait HasEditRecordModal
 
     public function editModalFormSubmitted(): void
     {
+        if ($this->disableEditModal || $this->editModalRecordId === null) {
+            return;
+        }
+
         $this->editRecord($this->editModalRecordId, $this->form->getState(), $this->editModalFormState);
 
         $this->editModalRecordId = null;
@@ -59,17 +80,26 @@ trait HasEditRecordModal
         return $schema
             ->components($this->getEditModalFormSchema($this->editModalRecordId))
             ->statePath('editModalFormState')
-            ->model($this->editModalRecordId ? static::$model::find($this->editModalRecordId) : static::$model);
+            ->model($this->editModalRecordId !== null ? $this->resolveEditRecord($this->editModalRecordId) : static::$model);
+    }
+
+    private function resolveEditRecord(int | string $recordId): Model
+    {
+        if ($this->clickedRecord && (string) $this->clickedRecord->getKey() === (string) $recordId) {
+            return $this->clickedRecord;
+        }
+
+        return $this->getEloquentQuery()->findOrFail($recordId);
     }
 
     protected function getEditModalRecordData(int | string $recordId, array $data): array
     {
-        return $this->getEloquentQuery()->find($recordId)->toArray();
+        return $this->resolveEditRecord($recordId)->toArray();
     }
 
     protected function editRecord(int | string $recordId, array $data, array $state): void
     {
-        $this->getEloquentQuery()->find($recordId)->update($data);
+        $this->getEloquentQuery()->findOrFail($recordId)->update($data);
     }
 
     protected function getEditModalFormSchema(null | int | string $recordId): array
@@ -81,7 +111,7 @@ trait HasEditRecordModal
 
     protected function getEditModalTitle(): string
     {
-        return $this->editModalTitle;
+        return $this->editModalTitle === 'Edit Record' ? __('filament-kanban::board.edit') : $this->editModalTitle;
     }
 
     protected function getEditModalSlideOver(): bool
@@ -96,11 +126,11 @@ trait HasEditRecordModal
 
     protected function getEditModalSaveButtonLabel(): string
     {
-        return $this->editModalSaveButtonLabel;
+        return $this->editModalSaveButtonLabel === 'Save' ? __('filament-kanban::board.save') : $this->editModalSaveButtonLabel;
     }
 
     protected function getEditModalCancelButtonLabel(): string
     {
-        return $this->editModalCancelButtonLabel;
+        return $this->editModalCancelButtonLabel === 'Cancel' ? __('filament-kanban::board.cancel') : $this->editModalCancelButtonLabel;
     }
 }

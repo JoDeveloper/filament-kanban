@@ -4,6 +4,7 @@ namespace Jodeveloper\FilamentKanban;
 
 use Filament\Support\Assets\Asset;
 use Filament\Support\Assets\Css;
+use Filament\Support\Assets\Js;
 use Filament\Support\Facades\FilamentAsset;
 use Illuminate\Filesystem\Filesystem;
 use Jodeveloper\FilamentKanban\Commands\MakeKanbanBoardCommand;
@@ -22,12 +23,12 @@ class FilamentKanbanServiceProvider extends PackageServiceProvider
     public function configurePackage(Package $package): void
     {
         $package->name(static::$name)
-            ->hasAssets()
+            ->hasTranslations()
             ->hasCommands($this->getCommands())
             ->hasInstallCommand(function (InstallCommand $command) {
                 $command
-                    ->publishAssets()
-                    ->askToStarRepoOnGitHub('Jodeveloper\filament-kanban');
+                    ->startWith(fn (InstallCommand $install) => $install->call('filament:assets'))
+                    ->askToStarRepoOnGitHub('JoDeveloper/filament-kanban');
             });
 
         if (file_exists($package->basePath('/../resources/views'))) {
@@ -58,7 +59,7 @@ class FilamentKanbanServiceProvider extends PackageServiceProvider
 
     protected function getAssetPackageName(): ?string
     {
-        return 'Jodeveloper\filament-kanban';
+        return 'jodeveloper/filament-kanban';
     }
 
     /**
@@ -67,8 +68,7 @@ class FilamentKanbanServiceProvider extends PackageServiceProvider
     protected function getAssets(): array
     {
         return [
-            // AlpineComponent::make('filament-kanban', __DIR__ . '/../resources/dist/components/filament-kanban.js'),
-            // Js::make('filament-kanban-scripts', __DIR__ . '/../resources/dist/filament-kanban.js'),
+            Js::make('filament-kanban-scripts', __DIR__ . '/../resources/dist/filament-kanban.js'),
             Css::make('filament-kanban-styles', __DIR__ . '/../resources/dist/filament-kanban.css'),
         ];
     }

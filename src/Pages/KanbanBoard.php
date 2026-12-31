@@ -6,19 +6,24 @@ use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
+use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Jodeveloper\FilamentKanban\Concerns\HasEditRecordModal;
 use Jodeveloper\FilamentKanban\Concerns\HasStatusChange;
 use UnitEnum;
 
+/**
+ * @property-read Schema $form
+ */
 class KanbanBoard extends Page implements HasSchemas
 {
     use HasEditRecordModal;
     use HasStatusChange;
     use InteractsWithSchemas;
 
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-document-text';
+    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-view-columns';
 
     protected string $view = 'filament-kanban::kanban-board';
 
@@ -46,8 +51,16 @@ class KanbanBoard extends Page implements HasSchemas
     protected function records(): Collection
     {
         return $this->getEloquentQuery()
-            ->when(method_exists(static::$model, 'scopeOrdered'), fn ($query) => $query->ordered())
+            ->when(method_exists(static::$model, 'scopeOrdered'), fn ($query) => $query->scopes('ordered'))
             ->get();
+    }
+
+    /**
+     * @return array{identifier?: string|null, label?: string|null, color?: string|null, assignee?: string|null, date?: string|null}
+     */
+    protected function getRecordMetadata(Model $record): array
+    {
+        return [];
     }
 
     protected function getViewData(): array

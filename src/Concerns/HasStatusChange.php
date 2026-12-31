@@ -14,11 +14,20 @@ trait HasStatusChange
 
     public function onStatusChanged(int | string $recordId, string $status, array $fromOrderedIds, array $toOrderedIds): void
     {
-        $this->getEloquentQuery()->find($recordId)->update([
+        abort_unless($this->statuses()->contains(fn (array $column) => (string) $column['id'] === $status), 422);
+
+        $record = $this->getEloquentQuery()->findOrFail($recordId);
+        $sortable = method_exists(static::$model, 'setNewOrder');
+
+        if ($sortable) {
+            $this->ensureOrderIsInScope($toOrderedIds);
+        }
+
+        $record->update([
             static::$recordStatusAttribute => $status,
         ]);
 
-        if (method_exists(static::$model, 'setNewOrder')) {
+        if ($sortable) {
             static::$model::setNewOrder($toOrderedIds);
         }
     }
@@ -32,7 +41,30 @@ trait HasStatusChange
     public function onSortChanged(int | string $recordId, string $status, array $orderedIds): void
     {
         if (method_exists(static::$model, 'setNewOrder')) {
+            $this->ensureOrderIsInScope($orderedIds);
             static::$model::setNewOrder($orderedIds);
         }
+    }
+
+    // Sortable writes by primary key, independently of the board's query.
+    private function ensureOrderIsInScope(array $ids): void
+    {
+        if ($ids === []) {
+            return;
+        }
+
+        foreach ($ids as $id) {
+            abort_unless(is_int($id) || is_string($id), 422);
+        }
+
+        $query = $this->getEloquentQuery();
+        $keys = $query->whereKey($ids)->pluck($query->getModel()->getQualifiedKeyName());
+
+        $expected = array_map('strval', $keys->all());
+        $submitted = array_map('strval', $ids);
+        sort($expected, SORT_STRING);
+        sort($submitted, SORT_STRING);
+
+        abort_unless($expected === $submitted, 422);
     }
 }

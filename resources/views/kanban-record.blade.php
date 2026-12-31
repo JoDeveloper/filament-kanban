@@ -1,18 +1,71 @@
-<div
+@php
+    $title = $record->{static::$recordTitleAttribute};
+    $meta = $this->getRecordMetadata($record);
+    $assignee = $meta['assignee'] ?? null;
+    $updatedAt = $record->timestamps && $record->getUpdatedAtColumn()
+        ? $record->getAttributeValue($record->getUpdatedAtColumn())
+        : null;
+    $canMove = $statuses->count() > 1 || method_exists($record, 'setNewOrder');
+@endphp
+
+<article
     id="{{ $record->getKey() }}"
-    wire:click="recordClicked('{{ $record->getKey() }}', {{ @json_encode($record) }})"
-    class="record bg-white dark:bg-gray-700 rounded-lg px-4 py-2 cursor-grab font-medium text-gray-600 dark:text-gray-200"
-    @if($record->timestamps && now()->diffInSeconds($record->{$record::UPDATED_AT}, true) < 3)
-        x-data
-        x-init="
-            $el.classList.add('animate-pulse-twice', 'bg-primary-100', 'dark:bg-primary-800')
-            $el.classList.remove('bg-white', 'dark:bg-gray-700')
-            setTimeout(() => {
-                $el.classList.remove('bg-primary-100', 'dark:bg-primary-800')
-                $el.classList.add('bg-white', 'dark:bg-gray-700')
-            }, 3000)
-        "
-    @endif
+    wire:key="kanban-card-{{ $record->getKey() }}"
+    @class([
+        'record fk-card',
+        'fk-movable' => $canMove,
+        'fk-recent' => $updatedAt && now()->diffInSeconds($updatedAt, true) < 3,
+    ])
 >
-    {{ $record->{static::$recordTitleAttribute} }}
-</div>
+    @if (filled($meta['label'] ?? null) || filled($meta['identifier'] ?? null))
+        <div class="fk-card-top">
+            @if (filled($meta['label'] ?? null))
+                <span class="fk-label" data-color="{{ $meta['color'] ?? 'slate' }}">{{ $meta['label'] }}</span>
+            @endif
+            @if (filled($meta['identifier'] ?? null))
+                <bdi class="fk-identifier">{{ $meta['identifier'] }}</bdi>
+            @endif
+        </div>
+    @endif
+
+    @if ($disableEditModal)
+        <span class="fk-title" data-kanban-title>{{ $title }}</span>
+    @else
+        <button
+            class="fk-title"
+            type="button"
+            data-kanban-title
+            wire:click="openKanbanRecord(@js((string) $record->getKey()))"
+        >{{ $title }}</button>
+    @endif
+
+    @if (filled($assignee) || filled($meta['date'] ?? null))
+        <div class="fk-card-bottom">
+            @if (filled($assignee))
+                <span class="fk-assignee" title="{{ $assignee }}">
+                    <span class="fk-avatar" aria-hidden="true">{{ str($assignee)->squish()->explode(' ')->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->join('') }}</span>
+                    <bdi>{{ $assignee }}</bdi>
+                </span>
+            @endif
+            @if (filled($meta['date'] ?? null))
+                <span class="fk-date">
+                    <x-filament::icon icon="heroicon-o-calendar-days" aria-hidden="true" />
+                    <bdi>{{ $meta['date'] }}</bdi>
+                </span>
+            @endif
+        </div>
+    @endif
+
+    @if ($canMove)
+        <button
+            type="button"
+            class="fk-move"
+            data-kanban-move
+            x-on:click="openMove($el)"
+            aria-label="{{ __('filament-kanban::board.move', ['title' => $title]) }}"
+            title="{{ __('filament-kanban::board.move_card') }}"
+        >
+            <x-filament::icon icon="heroicon-m-ellipsis-horizontal" aria-hidden="true" />
+        </button>
+    @endif
+</article>

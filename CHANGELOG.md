@@ -2,6 +2,29 @@
 
 All notable changes to `filament-kanban` will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- Refreshed Kanban board UI with client-side card search, compact density, status icons, and a move-card dialog.
+- Optional card metadata for identifier, label, assignee, and date.
+- English and Arabic translations for board controls and dialogs.
+- Filament 5 and Livewire 4 compatibility alongside Filament 4 and Livewire 3.
+
+### Changed
+
+- Card edit requests now send the record ID instead of embedding full model data in each card.
+- Default moves check the destination status and validate IDs against the board query before saving an order.
+- Package JavaScript and CSS are registered as Filament assets. Run `php artisan filament:assets` after installing or updating.
+- Developer dependencies and CI configuration now target Laravel 12 and 13.
+
+### Upgrade notes
+
+- Review published Blade overrides against the current package views and merge any desired changes because published copies are not updated automatically.
+- Rebuild and deploy Filament assets with `php artisan filament:assets`.
+- Custom status and sort callbacks should validate statuses and resolve submitted record IDs through the board's authorized query before persisting changes.
+- Review custom card edit actions and call `openKanbanRecord()` with the record ID.
+
 ## 1.0.2 - 2025-10-08
 
 **Full Changelog**: https://github.com/JoDeveloper/filament-kanban/compare/1.0.1...1.0.2
