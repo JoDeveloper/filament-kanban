@@ -1,32 +1,34 @@
 # Filament Kanban
 
-Add a Kanban board page to a Filament panel. The board loads Eloquent records, groups them by status, and provides search, compact display, status moves, and an edit modal. Optional Spatie Eloquent Sortable support enables persistent ordering.
+[![Latest version](https://img.shields.io/packagist/v/jodeveloper/filament-kanban.svg?label=Packagist)](https://packagist.org/packages/jodeveloper/filament-kanban)
+[![Downloads](https://img.shields.io/packagist/dt/jodeveloper/filament-kanban.svg)](https://packagist.org/packages/jodeveloper/filament-kanban/stats)
+[![Tests](https://github.com/JoDeveloper/filament-kanban/actions/workflows/run-tests.yml/badge.svg?branch=main)](https://github.com/JoDeveloper/filament-kanban/actions/workflows/run-tests.yml)
+[![Filament 4.1+ and 5](https://img.shields.io/badge/Filament-4.1%2B%20%7C%205-f59e0b)](https://github.com/JoDeveloper/filament-kanban#installation)
+[![MIT license](https://img.shields.io/packagist/l/jodeveloper/filament-kanban.svg)](https://github.com/JoDeveloper/filament-kanban/blob/main/LICENSE.md)
 
-This package is a maintained version of [filament-kanban by Mo Khosh](https://github.com/mokhosh/filament-kanban). The original package and contributors deserve credit for the core idea and structure.
+Turn an Eloquent model into a Kanban page in your Filament panel. Search by title or assignee, move a card with the keyboard or drag it between columns, and edit it without leaving the board.
 
-![Product roadmap with optional metadata](images/board.jpg)
+![A four-column product roadmap with labels, assignees, due dates and live counts](https://raw.githubusercontent.com/JoDeveloper/filament-kanban/main/images/kanban.jpg)
 
-## Requirements and installation
+[Dark mode and Arabic RTL](https://raw.githubusercontent.com/JoDeveloper/filament-kanban/main/images/dark.jpg) · [Mobile search](https://raw.githubusercontent.com/JoDeveloper/filament-kanban/main/images/mobile.jpg) · [Before and after](https://raw.githubusercontent.com/JoDeveloper/filament-kanban/main/images/compare.jpg) · [Release notes](https://github.com/JoDeveloper/filament-kanban/releases)
 
-The package requires PHP 8.2 or newer and allows Laravel 11.28+, 12, or 13. The selected framework and dependencies may require a newer PHP version. The test matrix pairs Filament 4.1+ with Livewire 3.6+ on Laravel 12 and Filament 5 with Livewire 4 on Laravel 13.
+Cards start with a title. Opt into the [metadata shown above](#card-metadata) and switch between comfortable and compact views. Search runs in the browser and updates the counts in each column. Use the **Move card** menu to change status without dragging. Add [persistent sorting](#persistent-sorting-with-spatie) to move cards up and down within a column.
 
-Install it with Composer.
+## Installation
 
 ```bash
 composer require jodeveloper/filament-kanban
-```
-
-The package registers its JavaScript and CSS with Filament. After installing or updating the package, publish the current Filament assets with this command.
-
-```bash
 php artisan filament:assets
 ```
 
-If you use a deployment build that publishes Filament assets, include this command in that build. Clear cached views if you keep compiled views between deployments.
+The package ships compiled CSS and JavaScript. Include `filament:assets` in your deployment after each update. An existing panel with page discovery needs no extra plugin registration.
 
-```bash
-php artisan view:clear
-```
+| Tested panel | Livewire | Laravel |
+| --- | --- | --- |
+| Filament 4.1+ (4.x) | 3.6+ (3.x) | 12 |
+| Filament 5 | 4 | 13 |
+
+The package requires PHP 8.2+ and allows Laravel 11.28, 12 and 13. Your framework and other dependencies may require a newer PHP version. See the [upgrade notes](#upgrade-notes) if you already have a board.
 
 ## Create a board
 
@@ -49,13 +51,13 @@ enum TaskStatus: string
 }
 ```
 
-Optionally cast the model attribute to the enum.
+Optionally cast the status on `App\Models\Task` to the enum.
 
 ```php
 protected function casts(): array
 {
     return [
-        'status' => TaskStatus::class,
+        'status' => \App\Enums\TaskStatus::class,
     ];
 }
 ```
@@ -85,7 +87,7 @@ class TasksKanbanBoard extends KanbanBoard
 }
 ```
 
-Register the page with your Filament panel if it is not already discovered by your panel configuration. The board uses the panel's normal access and navigation setup.
+If your panel does not discover pages, add `TasksKanbanBoard::class` to its `pages()` list. The stored values must match the enum values.
 
 ## Customize the board
 
@@ -164,7 +166,7 @@ Set `public bool $disableEditModal = true` on the page to remove card editing. Y
 
 ### Query and custom status logic
 
-Override `getEloquentQuery()` when the page should only show records in a tenant or other scope. The same query is used for board records and edit lookups. You can also override `records()` or `statuses()` when the default model query or enum list does not fit your workflow.
+Override `getEloquentQuery()` when the page should only show records in a tenant or other scope. The board uses this query for loading records, resolving edits, changing status, and checking sortable IDs. Restrict the query to records the current user can manage. Enforce any extra per-action policies in your callbacks. Hiding a button or filtering the rendered list alone does not enforce access control. You can also override `records()` or `statuses()` when the default model query or enum list does not fit your workflow.
 
 If you override `onStatusChanged()` or `onSortChanged()` to add behavior, call the parent method to retain the default persistence and validation.
 
@@ -184,7 +186,7 @@ public function onSortChanged(int | string $recordId, string $status, array $ord
 }
 ```
 
-The ID arrays describe the client-side order after the move. The default implementation validates the destination status and confirms submitted order IDs belong to the board query before calling Spatie's `setNewOrder()`. If you replace the default callbacks, preserve these checks. The default status callback updates the moved record's status.
+The ID arrays describe the client-side order after the move. For a status change, the destination must exist on the board. A nonempty sort or destination list must include the moved card exactly once. The board checks every ID in that list against its query before calling Spatie's `setNewOrder()`. Preserve these checks in custom callbacks. An empty list is supported for status-only updates.
 
 ### Persistent sorting with Spatie
 
@@ -223,32 +225,24 @@ The main view uses the registered Alpine component for search, density, and movi
 
 When upgrading an existing installation, follow these steps.
 
-1. Update the dependency with `composer update jodeveloper/filament-kanban` (or update your application dependencies as usual).
+1. Update the dependency with `composer require jodeveloper/filament-kanban:^1.1` if your existing constraint excludes 1.1, or `composer update jodeveloper/filament-kanban` otherwise.
 2. Run `php artisan filament:assets` and deploy the refreshed `public` assets with the application.
 3. Review any published package views and custom scripts against the current files under `resources/views` and merge needed changes into your overrides.
 4. Confirm your board declares `$model` and `$statusEnum`. If a custom card view opens the edit modal, use the current ID-based `openKanbanRecord()` action.
 5. If you customize metadata, move, sort, or edit callbacks, review their signatures and preserve the default status and ordering checks.
 
-Examples in older releases or videos may use earlier Filament APIs, embed model data in click handlers, or implement sorting callbacks that query the model directly. Treat those as historical examples and adapt them to the current signatures and access scopes documented above.
+## Performance
 
-## Historical tutorials and examples
+The default board groups records in one pass. A standard Spatie sort checks all submitted IDs against the board query, then skips the unchanged beginning and end of the list. The search index reuses card text until the card changes.
 
-The following video tutorials were recorded against version 1.x and show older APIs. They can provide background, but their code should not be copied as-is into a current installation. The images below are also older examples.
+| Local server benchmark | 1.0.2 | 1.1.0 |
+| --- | ---: | ---: |
+| Group 2,000 cards into 8 columns | 80.52 ms | 4.20 ms |
+| Swap adjacent cards in a 500-card column | 33.59 ms | 0.67 ms |
+| SQL statements for that swap | 500 | 3 |
+| Mount and render 500 title-only cards with Livewire | 45.09 ms | 30.23 ms |
 
-- [Older customized board](https://raw.githubusercontent.com/JoDeveloper/filament-kanban/main/images/client-kanban.png)
-- [Older edit modal](https://raw.githubusercontent.com/JoDeveloper/filament-kanban/main/images/client-edit.png)
-- [Older progress indicator](https://raw.githubusercontent.com/JoDeveloper/filament-kanban/main/images/prospect-kanban.png)
-- [Older board example by @Log1x](https://raw.githubusercontent.com/JoDeveloper/filament-kanban/main/images/organizer-board.png)
-
-- [Part 1: Basic setup](https://www.youtube.com/watch?v=GquNTj50E78)
-- [Part 2: Sorting records with Spatie Eloquent Sortable](https://www.youtube.com/watch?v=ySPx13VZ35s)
-- [Part 3: Multiple boards and customizations](https://www.youtube.com/watch?v=Pk-yZIrHTiQ)
-- [Part 4: Create and edit actions](https://www.youtube.com/watch?v=QZP57DBtXrU)
-- [Part 5: Customize views](https://www.youtube.com/watch?v=RF6-2hern08)
-- [Part 6: Customize the theme](https://www.youtube.com/watch?v=hyhmEIoWqTg)
-- [Part 7: Custom views per board](https://www.youtube.com/watch?v=WddCaqyE0D0)
-
-Example applications include [Kanban Example](https://github.com/JoDeveloper/filament-kanban-example) and [Kanban Todo](https://github.com/JoDeveloper/filament-kanban-todo).
+These are medians on PHP 8.4 with OPcache, Filament 4 and in-memory SQLite. The last row includes the server render. Browser paint, network time, and your application's queries can change the result. See the [benchmark and reproduction steps](https://github.com/JoDeveloper/filament-kanban/tree/main/benchmarks).
 
 ## Testing
 
@@ -265,10 +259,10 @@ npm run build
 
 ## Credits
 
-- [Mo Khosh](https://github.com/mokhosh), whose original package this work builds on
+- [Mo Khosh](https://github.com/mokhosh), author of the [original Filament Kanban package](https://github.com/mokhosh/filament-kanban) that this fork builds on
 - [David Vincent](https://github.com/invaders-xx), whose [filament-kanban-board](https://github.com/invaders-xx/filament-kanban-board) influenced the original structure
-- [All contributors](../../contributors)
+- [All contributors](https://github.com/JoDeveloper/filament-kanban/graphs/contributors)
 
 ## License
 
-The MIT License (MIT). See [LICENSE.md](LICENSE.md).
+The MIT License (MIT). See [LICENSE.md](https://github.com/JoDeveloper/filament-kanban/blob/main/LICENSE.md).

@@ -2,7 +2,7 @@
 
 All notable changes to `filament-kanban` will be documented in this file.
 
-## Unreleased
+## 1.1.0 - 2026-12-31
 
 ### Added
 
@@ -18,12 +18,21 @@ All notable changes to `filament-kanban` will be documented in this file.
 - Package JavaScript and CSS are registered as Filament assets. Run `php artisan filament:assets` after installing or updating.
 - Developer dependencies and CI configuration now target Laravel 12 and 13.
 
+### Performance
+
+- Group cards in a single pass and reuse icons when rendering the board.
+- Cache search text in the browser and refresh it when Livewire changes a card.
+- Skip unchanged positions at both ends of a Spatie sort. An adjacent swap in a 500-card column used 3 SQL statements, down from 500.
+- In the [Filament 4 benchmark](https://github.com/JoDeveloper/filament-kanban/tree/1.1.0/benchmarks), grouping 2,000 cards took 4.20 ms instead of 80.52 ms. A full Livewire mount and render of 500 title-only cards took 30.23 ms instead of 45.09 ms.
+
 ### Upgrade notes
 
 - Review published Blade overrides against the current package views and merge any desired changes because published copies are not updated automatically.
 - Rebuild and deploy Filament assets with `php artisan filament:assets`.
 - Custom status and sort callbacks should validate statuses and resolve submitted record IDs through the board's authorized query before persisting changes.
 - Review custom card edit actions and call `openKanbanRecord()` with the record ID.
+
+[Compare 1.0.2 and 1.1.0](https://github.com/JoDeveloper/filament-kanban/compare/1.0.2...1.1.0)
 
 ## 1.0.2 - 2025-10-08
 

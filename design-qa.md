@@ -47,8 +47,8 @@ At [390 × 844](images/mobile.jpg) the 358 px board shows a complete column and 
 
 - Searched by assignee and identifier, checked zero results and cleared search. Switched between comfortable and compact density, including at 1200 × 800. Inspected title-only cards at 1280 × 720.
 - Dragged “Define the shared color tokens” between columns with a pointer and back. Used Move up, reloaded to confirm ordering, then restored the original data. Saved and reloaded a title edit. Opened and cancelled the Arabic edit dialog.
-- Verified that published JavaScript and CSS match the package build. Five JavaScript tests passed. Both the Filament 5 / Laravel 13 and Filament 4 / Laravel 12 suites passed 28 tests with 78 assertions each. The latter run preloaded Laravel's session handler in the test process to isolate a PHP 8.6 deprecation.
-- Browser checks used the Filament 5 preview and responsive viewports. Physical-device touch dragging, Laravel 11 and hosted CI remain unverified.
+- Verified that published JavaScript and CSS match the package build. All 13 JavaScript tests passed. Both the Filament 5 / Laravel 13 and Filament 4 / Laravel 12 suites passed 37 tests with 102 assertions each on PHP 8.4. The Filament 5 suite also passed on PHP 8.6.
+- Browser checks used the Filament 5 preview and responsive viewports. Physical-device touch dragging and Laravel 11 remain unverified.
 
 No actionable P0, P1 or P2 findings remain in the tested flows.
 

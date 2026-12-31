@@ -17,13 +17,24 @@ jobs:
         with:
           ref: main
 
+      - name: Check whether the release is already documented
+        id: changelog
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if grep -Fq "## $TAG - " CHANGELOG.md; then
+            echo "documented=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Update Changelog
+        if: steps.changelog.outputs.documented != 'true'
         uses: stefanzweifel/changelog-updater-action@v1
         with:
           latest-version: ${{ github.event.release.name }}
           release-notes: ${{ github.event.release.body }}
 
       - name: Commit updated CHANGELOG
+        if: steps.changelog.outputs.documented != 'true'
         uses: stefanzweifel/git-auto-commit-action@v6
         with:
           branch: main

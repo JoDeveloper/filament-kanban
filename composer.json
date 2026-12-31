@@ -1,23 +1,28 @@
 {
     "name": "jodeveloper/filament-kanban",
-    "description": "Add Kanban boards to your Filament pages",
+    "description": "Searchable Kanban boards for Filament 4 and 5 with drag and drop, keyboard moves, and RTL support.",
     "keywords": [
         "jodeveloper",
         "laravel",
         "filament",
         "kanban"
     ],
-    "homepage": "https://github.com/jodeveloper/filament-kanban",
+    "homepage": "https://github.com/JoDeveloper/filament-kanban",
     "support": {
-        "issues": "https://github.com/jodeveloper/filament-kanban/issues",
-        "source": "https://github.com/jodeveloper/filament-kanban"
+        "issues": "https://github.com/JoDeveloper/filament-kanban/issues",
+        "source": "https://github.com/JoDeveloper/filament-kanban"
     },
     "license": "MIT",
     "authors": [
         {
-            "name": "Joseph Developer",
-            "email": "mskhoshnazar@gmail.com",
-            "role": "Developer"
+            "name": "Yousuf Omer",
+            "homepage": "https://github.com/JoDeveloper",
+            "role": "Maintainer"
+        },
+        {
+            "name": "Mo Khosh",
+            "homepage": "https://github.com/mokhosh",
+            "role": "Original author"
         }
     ],
     "require": {
